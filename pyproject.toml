@@ -1,0 +1,28 @@
+[project]
+name = "transcription-tool"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Qazi Zarif Ul Islam", email = "zayan.qazi.mail@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "mlx-audio; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "faster-whisper>=1.1.0; sys_platform != 'darwin' or platform_machine != 'arm64'",
+]
+
+[project.optional-dependencies]
+torch = [
+    "transformers[audio,torch]>=5.27.0",
+]
+
+[project.scripts]
+transcription-tool = "transcription_tool:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+mlx-audio = { git = "https://github.com/Blaizzy/mlx-audio.git" }

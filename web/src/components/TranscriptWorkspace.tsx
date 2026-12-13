@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowDown,
+  ArrowRight,
+  AudioWaveform,
   Check,
   ChevronDown,
   ChevronUp,
@@ -115,6 +117,8 @@ export function TranscriptWorkspace({
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [syncNoticeDismissed, setSyncNoticeDismissed] = useState(false);
+  const [confirmWordSync, setConfirmWordSync] = useState(false);
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const [copied, setCopied] = useState(false);
   const [openMenu, setOpenMenu] = useState<
@@ -155,6 +159,8 @@ export function TranscriptWorkspace({
     displayedLenRef.current = 0;
     setDisplayedLiveText("");
     setFollowLiveScroll(true);
+    setSyncNoticeDismissed(false);
+    setConfirmWordSync(false);
   }, [item.id]);
 
   const isJobRunning =
@@ -1202,6 +1208,80 @@ export function TranscriptWorkspace({
           ) : hasSegments ? (
             /* Rich Timestamped & Word-Synced Transcript */
             <div className="space-y-4">
+              {item.audioUrl &&
+                !isJobRunning &&
+                !hasWordTimings &&
+                !syncNoticeDismissed && (
+                  <div className="mb-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-xs">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
+                          <AudioWaveform className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
+                            Word-by-word sync is off
+                          </p>
+                          <p className="mt-0.5 text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
+                            Only section timestamps are clickable right now. Enabling word sync will re-transcribe this audio and replace any manual edits.
+                          </p>
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            {confirmWordSync ? (
+                              <>
+                                <button
+                                  onClick={() => {
+                                    setConfirmWordSync(false);
+                                    onRetranscribe({
+                                      modelId: activeModelId,
+                                      language: item.language || "auto",
+                                      transcriptMode: item.transcriptMode || "clean",
+                                      wordTimestamps: true,
+                                    });
+                                  }}
+                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-[12px] font-medium text-white shadow-xs transition-colors hover:bg-[var(--accent-hover)]"
+                                >
+                                  Confirm &amp; re-transcribe
+                                </button>
+                                <button
+                                  onClick={() => setConfirmWordSync(false)}
+                                  className="rounded-lg border border-[var(--border-hairline)] px-3 py-1.5 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  onClick={() => setConfirmWordSync(true)}
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-1.5 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                                >
+                                  Enable word sync
+                                  <ArrowRight className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={onOpenModelPicker}
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+                                >
+                                  <Cpu className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                                  <span>{activeModelName}</span>
+                                  <span className="font-medium text-[var(--accent)]">Change</span>
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => setSyncNoticeDismissed(true)}
+                        className="shrink-0 rounded-md p-1 text-[var(--ink-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                        aria-label="Dismiss notice"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
               {segments.map((seg, segIdx) => {
                 const isActiveSeg = segIdx === activeSegmentIndex;
                 const words = seg.words ?? [];
@@ -1262,25 +1342,75 @@ export function TranscriptWorkspace({
           ) : (
             /* Plain .txt Editorial Reading View */
             <div>
-              {item.audioUrl && !isJobRunning && (
-                <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
-                  <div className="text-[12.5px] text-[var(--ink-secondary)]">
-                    This transcript isn&apos;t synced to the audio yet — sync it to click any word and jump right to that moment.
+              {item.audioUrl && !isJobRunning && !syncNoticeDismissed && (
+                <div className="mb-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-xs">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
+                        <AudioWaveform className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
+                          Not synced with audio yet
+                        </p>
+                        <p className="mt-0.5 text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
+                          Syncing lets you click any word to jump straight to that moment. This will re-transcribe the audio and replace any manual edits.
+                        </p>
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          {confirmWordSync ? (
+                            <>
+                              <button
+                                onClick={() => {
+                                  setConfirmWordSync(false);
+                                  onRetranscribe({
+                                    modelId: activeModelId,
+                                    language: item.language || "auto",
+                                    transcriptMode: item.transcriptMode || "clean",
+                                    wordTimestamps: true,
+                                  });
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-[12px] font-medium text-white shadow-xs transition-colors hover:bg-[var(--accent-hover)]"
+                              >
+                                Confirm &amp; re-transcribe
+                              </button>
+                              <button
+                                onClick={() => setConfirmWordSync(false)}
+                                className="rounded-lg border border-[var(--border-hairline)] px-3 py-1.5 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                onClick={() => setConfirmWordSync(true)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-1.5 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                              >
+                                Sync with audio
+                                <ArrowRight className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={onOpenModelPicker}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+                              >
+                                <Cpu className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                                <span>{activeModelName}</span>
+                                <span className="font-medium text-[var(--accent)]">Change</span>
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setSyncNoticeDismissed(true)}
+                      className="shrink-0 rounded-md p-1 text-[var(--ink-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                      aria-label="Dismiss notice"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
                   </div>
-                  <button
-                    onClick={() =>
-                      onRetranscribe({
-                        modelId: activeModelId,
-                        language: "auto",
-                        transcriptMode: "clean",
-                        wordTimestamps: true,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-1 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Sync with audio
-                  </button>
                 </div>
               )}
 

@@ -13,9 +13,8 @@ import {
   updateItem,
   uploadAudio,
 } from "./api";
-import { FolderSettingsModal } from "./components/FolderSettingsModal";
-import { ModelPickerModal } from "./components/ModelPickerModal";
 import { NewSessionView } from "./components/NewSessionView";
+import { SettingsModal, type SettingsTab } from "./components/SettingsModal";
 import { Sidebar } from "./components/Sidebar";
 import { TranscriptWorkspace } from "./components/TranscriptWorkspace";
 import { WaveformPlayer } from "./components/WaveformPlayer";
@@ -42,9 +41,14 @@ export default function App() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadingLibrary, setLoadingLibrary] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [modelPickerOpen, setModelPickerOpen] = useState(false);
-  const [folderSettingsOpen, setFolderSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("model");
   const [toast, setToast] = useState<string | null>(null);
+
+  const openSettings = useCallback((tab: SettingsTab = "model") => {
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  }, []);
 
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     const saved = localStorage.getItem("cadence-theme");
@@ -251,6 +255,12 @@ export default function App() {
         tag === "SELECT" ||
         (e.target as HTMLElement)?.isContentEditable;
 
+      if ((e.metaKey || e.ctrlKey) && e.key === ",") {
+        e.preventDefault();
+        openSettings("model");
+        return;
+      }
+
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
         if (!isNewSession && selectedItem?.hasTranscript) {
           e.preventDefault();
@@ -276,7 +286,7 @@ export default function App() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isNewSession, selectedItem, togglePlay, skipBy]);
+  }, [isNewSession, selectedItem, togglePlay, skipBy, openSettings]);
 
   const handleSelectModel = async (modelId: string) => {
     const updatedStatus = await setActiveModel(modelId);
@@ -427,7 +437,6 @@ export default function App() {
         items={items}
         selectedId={selectedId}
         isNewSession={isNewSession}
-        status={status}
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((v) => !v)}
         onSelectItem={(id) => {
@@ -436,8 +445,7 @@ export default function App() {
         }}
         onNewSession={() => setIsNewSession(true)}
         onDeleteItem={handleDeleteItem}
-        onOpenModelPicker={() => setModelPickerOpen(true)}
-        onOpenFolderSettings={() => setFolderSettingsOpen(true)}
+        onOpenSettings={() => openSettings("model")}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
@@ -471,7 +479,7 @@ export default function App() {
               status?.defaultOutputDir ?? status?.outputDir ?? "outputs"
             }
             isSubmitting={isSubmitting}
-            onOpenModelPicker={() => setModelPickerOpen(true)}
+            onOpenModelPicker={() => openSettings("model")}
             onSaveDefaultOutputDir={handleSaveDefaultOutputDir}
             onStartUploadAndTranscribe={handleUploadAndTranscribe}
           />
@@ -486,11 +494,12 @@ export default function App() {
               modelPresets={status?.modelPresets ?? []}
               currentTime={currentTime}
               duration={duration}
+              isPlaying={isPlaying}
               prefs={prefs}
               onChangePrefs={setPrefs}
               onSeek={seekTo}
               onSaveEdit={handleSaveEdit}
-              onOpenModelPicker={() => setModelPickerOpen(true)}
+              onOpenModelPicker={() => openSettings("model")}
               onCancelJob={handleCancelJob}
               onRetranscribe={handleRetranscribe}
               searchInputRef={searchInputRef}
@@ -514,28 +523,25 @@ export default function App() {
           </>
         )}
 
-        {/* Model picker modal */}
-        <ModelPickerModal
-          open={modelPickerOpen}
+        {/* Unified Settings modal (Model, Save Location, Appearance) */}
+        <SettingsModal
+          open={settingsOpen}
+          initialTab={settingsTab}
           activeModelId={
             status?.modelId ?? "CohereLabs/cohere-transcribe-2.0-nano"
           }
           loadedModelId={status?.loadedModelId ?? null}
           runtime={status?.runtime}
           presets={status?.modelPresets ?? []}
-          onSelectModel={handleSelectModel}
-          onClose={() => setModelPickerOpen(false)}
-        />
-
-        {/* Default save location modal */}
-        <FolderSettingsModal
-          open={folderSettingsOpen}
           defaultOutputDir={
             status?.defaultOutputDir ?? status?.outputDir ?? "outputs"
           }
           projectOutputDir={status?.outputDir ?? "outputs"}
+          darkMode={darkMode}
+          onSelectModel={handleSelectModel}
           onSaveDefaultDir={handleSaveDefaultOutputDir}
-          onClose={() => setFolderSettingsOpen(false)}
+          onChangeDarkMode={setDarkMode}
+          onClose={() => setSettingsOpen(false)}
         />
 
         {/* Toast notification */}

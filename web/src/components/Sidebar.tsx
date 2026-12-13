@@ -2,34 +2,31 @@ import { useMemo, useState } from "react";
 import {
   AudioLines,
   CheckCircle2,
-  ChevronsUpDown,
   Clock,
-  Cpu,
   FileAudio,
-  Folder,
   Loader2,
   Moon,
   Plus,
   Search,
+  Settings,
   Sun,
   Trash2,
   X,
 } from "lucide-react";
-import type { LibraryItem, StudioStatus } from "../types";
+import type { LibraryItem } from "../types";
 import { formatBytes, formatRelativeDate, formatTime } from "../utils/format";
+import { Tooltip } from "./Tooltip";
 
 interface SidebarProps {
   items: LibraryItem[];
   selectedId: string | null;
   isNewSession: boolean;
-  status: StudioStatus | null;
   darkMode: boolean;
   onToggleDarkMode: () => void;
   onSelectItem: (id: string) => void;
   onNewSession: () => void;
   onDeleteItem: (id: string) => void;
-  onOpenModelPicker: () => void;
-  onOpenFolderSettings: () => void;
+  onOpenSettings: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -38,14 +35,12 @@ export function Sidebar({
   items,
   selectedId,
   isNewSession,
-  status,
   darkMode,
   onToggleDarkMode,
   onSelectItem,
   onNewSession,
   onDeleteItem,
-  onOpenModelPicker,
-  onOpenFolderSettings,
+  onOpenSettings,
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
@@ -68,14 +63,6 @@ export function Sidebar({
     });
   }, [items, query, filter]);
 
-  const activePreset = status?.modelPresets?.find(
-    (p) => p.id === status?.modelId
-  );
-  const modelDisplayName =
-    activePreset?.name ??
-    status?.modelId?.split("/").pop() ??
-    "Balanced";
-
   const sidebarContent = (
     <aside className="flex h-full w-[288px] flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-sidebar)] select-none">
       {/* Brand header */}
@@ -95,13 +82,28 @@ export function Sidebar({
             </p>
           </div>
         </div>
-        <button
-          onClick={onCloseMobile}
-          className="rounded-md p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] lg:hidden"
-          aria-label="Close library"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-1">
+          <Tooltip
+            label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+            position="bottom"
+            align="right"
+          >
+            <button
+              onClick={onToggleDarkMode}
+              className="rounded-md p-1.5 text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-app)] hover:text-[var(--ink-primary)]"
+              aria-label="Toggle color theme"
+            >
+              {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          </Tooltip>
+          <button
+            onClick={onCloseMobile}
+            className="rounded-md p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] lg:hidden"
+            aria-label="Close library"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       {/* Primary CTA */}
@@ -144,7 +146,7 @@ export function Sidebar({
           )}
         </div>
 
-        <div className="flex gap-1 rounded-md bg-[var(--bg-app)] p-0.5 text-[11.5px]">
+        <div className="flex gap-1 rounded-lg bg-[var(--bg-app)] p-1 text-[11.5px]">
           {(
             [
               ["all", "All"],
@@ -155,9 +157,9 @@ export function Sidebar({
             <button
               key={key}
               onClick={() => setFilter(key)}
-              className={`flex-1 rounded-[5px] py-1 font-medium transition-colors ${
+              className={`flex-1 rounded-md py-1 font-medium transition-colors ${
                 filter === key
-                  ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs"
+                  ? "bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] text-[var(--ink-primary)] shadow-xs ring-1 ring-[var(--border-hairline)]"
                   : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]"
               }`}
             >
@@ -209,7 +211,7 @@ export function Sidebar({
                     }}
                     className={`w-full rounded-lg border px-2.5 py-2.5 text-left transition-all ${
                       isSelected
-                        ? "border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-xs"
+                        ? "border-[var(--border-strong)] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] shadow-xs"
                         : "border-transparent hover:bg-[var(--bg-app)]/75"
                     }`}
                   >
@@ -310,60 +312,23 @@ export function Sidebar({
         )}
       </div>
 
-      {/* Footer: quality preset selector + theme toggle */}
-      <div className="flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] px-3 py-2.5">
+      {/* Footer: single clean Settings entry */}
+      <div className="border-t border-[var(--border-hairline)] px-2.5 py-2">
         <button
-          onClick={onOpenModelPicker}
-          className="group flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-[var(--bg-app)]"
-          title="Change model"
+          onClick={() => {
+            onOpenSettings();
+            onCloseMobile();
+          }}
+          className="group flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-app)] hover:text-[var(--ink-primary)]"
         >
-          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--bg-app)] text-[var(--ink-secondary)] group-hover:bg-[var(--bg-surface)] group-hover:text-[var(--accent)]">
-            <Cpu className="h-3.5 w-3.5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <span
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                  status?.modelStatus === "ready"
-                    ? "bg-[var(--success)]"
-                    : status?.modelStatus === "loading"
-                    ? "animate-pulse bg-[var(--accent)]"
-                    : status?.modelStatus === "unavailable"
-                    ? "bg-amber-500"
-                    : "bg-[var(--success)]/70"
-                }`}
-              />
-              <span className="truncate text-[12px] font-medium text-[var(--ink-primary)]">
-                {modelDisplayName}
-              </span>
-            </div>
-            <p className="text-[10.5px] text-[var(--ink-muted)]">
-              {status?.modelStatus === "loading"
-                ? "Getting ready…"
-                : "Model · Private"}
-            </p>
-          </div>
-          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] group-hover:text-[var(--ink-primary)]" />
+          <span className="flex items-center gap-2.5">
+            <Settings className="h-4 w-4 text-[var(--ink-muted)] transition-colors group-hover:text-[var(--accent)]" />
+            Settings
+          </span>
+          <span className="font-mono-tabular rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10.5px] text-[var(--ink-muted)]">
+            ⌘,
+          </span>
         </button>
-
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            onClick={onOpenFolderSettings}
-            className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-            title="Default save location"
-            aria-label="Default save location"
-          >
-            <Folder className="h-3.5 w-3.5" />
-          </button>
-          <button
-            onClick={onToggleDarkMode}
-            className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-            title={darkMode ? "Switch to light studio" : "Switch to dark studio"}
-            aria-label="Toggle color theme"
-          >
-            {darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          </button>
-        </div>
       </div>
     </aside>
   );

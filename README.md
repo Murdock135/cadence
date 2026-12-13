@@ -1,4 +1,10 @@
-# Cadence — Local Transcription Studio
+<p align="left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/logo-light.svg" />
+    <img alt="Cadence — Private Audio Transcription" src="docs/logo-light.svg" width="280" />
+  </picture>
+</p>
 
 Transcribe audio locally and privately on **macOS (Apple Silicon & Intel)**, **Linux (CPU & NVIDIA CUDA)**, and **Windows (CPU & NVIDIA CUDA)**.
 

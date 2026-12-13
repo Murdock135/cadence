@@ -8,6 +8,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { formatTime } from "../utils/format";
+import { Tooltip } from "./Tooltip";
 
 interface WaveformPlayerProps {
   audioUrl: string;
@@ -146,8 +147,8 @@ export function WaveformPlayer({
     const barWidth = Math.max(1.5, (width - gap * (bars.length - 1)) / bars.length);
 
     const playedColor = darkMode ? "#ee6340" : "#d94e2a";
-    const hoverColor = darkMode ? "#6d6a62" : "#b8b4a8";
-    const unplayedColor = darkMode ? "#353530" : "#dcd9cf";
+    const hoverColor = darkMode ? "#858279" : "#b8b4a8";
+    const unplayedColor = darkMode ? "#4c4b44" : "#d8d5cb";
 
     bars.forEach((amp, i) => {
       const ratio = i / bars.length;
@@ -204,36 +205,41 @@ export function WaveformPlayer({
       <div className="mx-auto flex max-w-4xl items-center gap-3 sm:gap-4">
         {/* Transport controls */}
         <div className="flex shrink-0 items-center gap-1">
-          <button
-            onClick={() => onSkip(-10)}
-            className="rounded-lg p-2 text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
-            title="Back 10 seconds (←)"
-            aria-label="Skip back 10 seconds"
-          >
-            <RotateCcw className="h-4 w-4" />
-          </button>
+          <Tooltip label="Back 10 seconds (←)" position="top" align="left">
+            <button
+              onClick={() => onSkip(-10)}
+              className="inline-flex items-center gap-0.5 rounded-lg px-2 py-1.5 text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+              aria-label="Skip back 10 seconds"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span className="font-mono-tabular text-[10.5px] font-medium">10</span>
+            </button>
+          </Tooltip>
 
-          <button
-            onClick={onTogglePlay}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--ink-primary)] text-[var(--bg-surface)] shadow-sm transition-transform hover:scale-[1.03] active:scale-[0.97]"
-            title={isPlaying ? "Pause (Space)" : "Play (Space)"}
-            aria-label={isPlaying ? "Pause" : "Play"}
-          >
-            {isPlaying ? (
-              <Pause className="h-4 w-4 fill-current" />
-            ) : (
-              <Play className="ml-0.5 h-4 w-4 fill-current" />
-            )}
-          </button>
+          <Tooltip label={isPlaying ? "Pause (Space)" : "Play (Space)"} position="top">
+            <button
+              onClick={onTogglePlay}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--ink-primary)] text-[var(--bg-surface)] shadow-sm transition-transform hover:scale-[1.03] active:scale-[0.97]"
+              aria-label={isPlaying ? "Pause" : "Play"}
+            >
+              {isPlaying ? (
+                <Pause className="h-4 w-4 fill-current" />
+              ) : (
+                <Play className="ml-0.5 h-4 w-4 fill-current" />
+              )}
+            </button>
+          </Tooltip>
 
-          <button
-            onClick={() => onSkip(10)}
-            className="rounded-lg p-2 text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
-            title="Forward 10 seconds (→)"
-            aria-label="Skip forward 10 seconds"
-          >
-            <RotateCw className="h-4 w-4" />
-          </button>
+          <Tooltip label="Forward 10 seconds (→)" position="top">
+            <button
+              onClick={() => onSkip(10)}
+              className="inline-flex items-center gap-0.5 rounded-lg px-2 py-1.5 text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+              aria-label="Skip forward 10 seconds"
+            >
+              <span className="font-mono-tabular text-[10.5px] font-medium">10</span>
+              <RotateCw className="h-3.5 w-3.5" />
+            </button>
+          </Tooltip>
         </div>
 
         {/* Current time */}
@@ -276,26 +282,29 @@ export function WaveformPlayer({
 
         {/* Speed & Volume */}
         <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            onClick={cycleRate}
-            className="font-mono-tabular rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-1 text-[11.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-            title="Playback speed"
-          >
-            {playbackRate}×
-          </button>
+          <Tooltip label="Playback speed" position="top">
+            <button
+              onClick={cycleRate}
+              className="font-mono-tabular rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-1 text-[11.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+            >
+              {playbackRate}×
+            </button>
+          </Tooltip>
 
           <div className="hidden items-center gap-1 md:flex">
-            <button
-              onClick={toggleMute}
-              className="rounded-md p-1.5 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
-              aria-label={muted ? "Unmute" : "Mute"}
-            >
-              {muted || volume === 0 ? (
-                <VolumeX className="h-4 w-4" />
-              ) : (
-                <Volume2 className="h-4 w-4" />
-              )}
-            </button>
+            <Tooltip label={muted ? "Unmute audio" : "Mute audio"} position="top" align="right">
+              <button
+                onClick={toggleMute}
+                className="rounded-md p-1.5 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                aria-label={muted ? "Unmute" : "Mute"}
+              >
+                {muted || volume === 0 ? (
+                  <VolumeX className="h-4 w-4" />
+                ) : (
+                  <Volume2 className="h-4 w-4" />
+                )}
+              </button>
+            </Tooltip>
             <input
               type="range"
               min={0}

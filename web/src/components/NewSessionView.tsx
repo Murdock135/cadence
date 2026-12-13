@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AudioWaveform,
-  ChevronsUpDown,
+  ChevronRight,
   Cpu,
   ExternalLink,
   FileAudio,
@@ -330,14 +330,14 @@ export function NewSessionView({
   };
 
   return (
-    <div className="flex flex-1 flex-col overflow-y-auto px-5 py-8 sm:px-10 sm:py-12">
+    <div className="flex flex-1 flex-col overflow-y-auto px-5 py-6 sm:px-10 sm:py-8">
       <div className="mx-auto w-full max-w-2xl">
         {/* Editorial hero header */}
-        <div className="mb-8">
-          <h1 className="font-display text-[36px] leading-[1.08] tracking-tight text-[var(--ink-primary)] sm:text-[42px]">
+        <div className="mb-5">
+          <h1 className="font-display text-[32px] leading-[1.08] tracking-tight text-[var(--ink-primary)] sm:text-[38px]">
             Turn speech into clean, searchable text.
           </h1>
-          <p className="mt-2 text-[14.5px] leading-relaxed text-[var(--ink-secondary)]">
+          <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--ink-secondary)]">
             Everything runs locally on your machine with zero cloud uploads. Drop a
             recording or capture a voice memo below.
           </p>
@@ -398,7 +398,7 @@ export function NewSessionView({
                     handleFilesPick(e.dataTransfer.files);
                   }}
                   onClick={() => fileInputRef.current?.click()}
-                  className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-[1.5px] border-dashed px-6 py-12 text-center transition-all ${
+                  className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-[1.5px] border-dashed px-6 py-8 text-center transition-all ${
                     dragActive
                       ? "border-[var(--accent)] bg-[var(--accent-soft)]"
                       : "border-[var(--border-strong)] bg-[var(--bg-subtle)]/55 hover:border-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
@@ -564,7 +564,7 @@ export function NewSessionView({
                   href="https://huggingface.co/spaces/hf-audio/open_asr_leaderboard"
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--ink-muted)] transition-colors hover:text-[var(--accent)]"
+                  className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--accent)] hover:underline"
                 >
                   Compare benchmarks
                   <ExternalLink className="h-3 w-3" />
@@ -608,7 +608,7 @@ export function NewSessionView({
                 </div>
                 <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors group-hover:border-[var(--accent)] group-hover:text-[var(--accent)]">
                   Change
-                  <ChevronsUpDown className="h-3 w-3" />
+                  <ChevronRight className="h-3.5 w-3.5" />
                 </span>
               </button>
             </div>
@@ -631,6 +631,9 @@ export function NewSessionView({
                   </option>
                 ))}
               </select>
+              <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+                Auto-detect works best for single-language recordings.
+              </p>
             </div>
 
             {/* Transcript Mode */}
@@ -748,11 +751,15 @@ export function NewSessionView({
           </div>
 
           {/* Submit */}
-          <div className="mt-6 flex items-center justify-end gap-3">
+          <div className="mt-5 flex items-center justify-end gap-3">
             <button
               onClick={handleSubmit}
               disabled={selectedFiles.length === 0 || isRecording || isSubmitting}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-3 text-[14px] font-medium text-white shadow-sm transition-all hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
+              className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-[14px] font-medium transition-all sm:w-auto ${
+                selectedFiles.length === 0 || isRecording || isSubmitting
+                  ? "cursor-not-allowed border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-muted)]"
+                  : "bg-[var(--accent)] text-white shadow-sm hover:bg-[var(--accent-hover)] active:scale-[0.99]"
+              }`}
             >
               <Sparkles className="h-4 w-4" />
               {isSubmitting

@@ -12,6 +12,7 @@ import {
   Edit3,
   FileText,
   Folder,
+  Info,
   Loader2,
   RefreshCw,
   Save,
@@ -21,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { getExportUrl, pickFolder } from "../api";
+import { Tooltip } from "./Tooltip";
 import type {
   ExportFormat,
   LanguageOption,
@@ -41,6 +43,7 @@ interface TranscriptWorkspaceProps {
   modelPresets: ModelPreset[];
   currentTime: number;
   duration: number;
+  isPlaying: boolean;
   prefs: ReaderPrefs;
   onChangePrefs: (next: ReaderPrefs) => void;
   onSeek: (seconds: number) => void;
@@ -94,6 +97,7 @@ export function TranscriptWorkspace({
   modelPresets,
   currentTime,
   duration,
+  isPlaying,
   prefs,
   onChangePrefs,
   onSeek,
@@ -110,9 +114,12 @@ export function TranscriptWorkspace({
   const [saving, setSaving] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const [copied, setCopied] = useState(false);
-  const [openMenu, setOpenMenu] = useState<null | "export" | "type" | "retranscribe">(null);
+  const [openMenu, setOpenMenu] = useState<
+    null | "export" | "type" | "retranscribe" | "details"
+  >(null);
 
   // Re-transcribe options
   const [rtLang, setRtLang] = useState(item.language || "auto");
@@ -137,6 +144,7 @@ export function TranscriptWorkspace({
     setIsEditingText(false);
     setEditingTitle(false);
     setSearchQuery("");
+    setSearchOpen(false);
     setActiveMatchIdx(0);
     setOpenMenu(null);
     setRtLang(item.language || "auto");
@@ -231,6 +239,21 @@ export function TranscriptWorkspace({
     [displayedLiveText]
   );
 
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f" && item.hasTranscript) {
+        e.preventDefault();
+        setSearchOpen(true);
+        window.setTimeout(() => {
+          searchInputRef.current?.focus({ preventScroll: true });
+          searchInputRef.current?.select();
+        }, 60);
+      }
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    return () => window.removeEventListener("keydown", onGlobalKey);
+  }, [item.hasTranscript, searchInputRef]);
+
   // Follow live streaming text automatically unless the user scrolled up
   useEffect(() => {
     if (
@@ -266,6 +289,11 @@ export function TranscriptWorkspace({
 
   const segments = item.segments ?? [];
   const hasSegments = segments.length > 0;
+  const hasWordTimings = useMemo(
+    () => segments.some((s) => Array.isArray(s.words) && s.words.length > 0),
+    [segments]
+  );
+  const playbackStarted = isPlaying || currentTime > 0.05;
 
   // Count search matches
   const matchCount = useMemo(() => {
@@ -298,13 +326,13 @@ export function TranscriptWorkspace({
     }
   };
 
-  // Find active segment for audio sync
+  // Find active segment for audio sync (only once playback starts or user seeks)
   const activeSegmentIndex = useMemo(() => {
-    if (!hasSegments) return -1;
+    if (!hasSegments || !playbackStarted) return -1;
     return segments.findIndex(
       (seg) => currentTime >= seg.start && currentTime <= seg.end + 0.15
     );
-  }, [hasSegments, segments, currentTime]);
+  }, [hasSegments, playbackStarted, segments, currentTime]);
 
   useEffect(() => {
     if (prefs.autoScroll && activeSegmentIndex >= 0 && activeSegmentRef.current) {
@@ -362,13 +390,7 @@ export function TranscriptWorkspace({
 
   const usedModelName = formatModelName(item.modelId);
   const jobModelName = formatModelName(item.activeJob?.modelId);
-
-  const savedFolderLabel = useMemo(() => {
-    if (!item.savedPath) return null;
-    const parts = item.savedPath.replace(/\\/g, "/").split("/");
-    if (parts.length <= 2) return item.savedPath;
-    return parts.slice(-2, -1)[0] || item.savedPath;
-  }, [item.savedPath]);
+  const activeModelName = formatModelName(activeModelId) ?? activeModelId;
 
   const handleMoveFolder = async () => {
     const currentDir = item.savedPath
@@ -392,9 +414,9 @@ export function TranscriptWorkspace({
       }}
     >
       {/* Top Studio Header */}
-      <header className="shrink-0 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/90 px-4 py-3 backdrop-blur-md sm:px-8">
-        <div className="mx-auto flex max-w-4xl flex-col gap-3">
-          {/* Row 1: Title + Primary Actions */}
+      <header className="relative z-30 shrink-0 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 px-4 py-3 backdrop-blur-md sm:px-8">
+        <div className="mx-auto flex max-w-4xl flex-col">
+          {/* Row 1: Title + Quiet Subtitle | Ghost Toolbar + Export */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
               {editingTitle ? (
@@ -410,7 +432,7 @@ export function TranscriptWorkspace({
                       setEditingTitle(false);
                     }
                   }}
-                  className="w-full max-w-md rounded-md border border-[var(--accent)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[19px] font-semibold text-[var(--ink-primary)] focus:outline-none"
+                  className="w-full max-w-md rounded-md border border-[var(--accent)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[18px] font-semibold text-[var(--ink-primary)] focus:outline-none"
                 />
               ) : (
                 <button
@@ -418,74 +440,84 @@ export function TranscriptWorkspace({
                   className="group flex max-w-full items-center gap-2 text-left"
                   title="Click to rename"
                 >
-                  <h1 className="truncate text-[19px] font-semibold tracking-tight text-[var(--ink-primary)]">
+                  <h1 className="truncate text-[18px] font-semibold tracking-tight text-[var(--ink-primary)]">
                     {item.title}
                   </h1>
                   <Edit3 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] opacity-0 transition-opacity group-hover:opacity-100" />
                 </button>
               )}
 
-              {/* Metadata strip */}
-              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-[var(--ink-muted)]">
-                {displayDuration != null && (
-                  <span className="font-mono-tabular flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    {formatTime(displayDuration)}
-                  </span>
-                )}
+              {/* Focused, scannable subtitle (full details live in the Info popover) */}
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[var(--ink-muted)]">
                 {item.wordCount > 0 && (
                   <>
-                    <span>·</span>
                     <span>{item.wordCount.toLocaleString()} words</span>
-                    <span>·</span>
-                    <span>~{estimateReadingMinutes(item.wordCount)} min read</span>
+                    <span className="opacity-40">·</span>
+                    <span>{estimateReadingMinutes(item.wordCount)} min read</span>
                   </>
                 )}
-                {item.hasTranscript && (
+                {item.hasTranscript && usedModelName && (
                   <>
-                    <span>·</span>
-                    <span className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-medium text-[var(--ink-secondary)]">
-                      {item.transcriptMode === "verbatim" ? "Word-for-word" : "Polished"}
-                    </span>
-                    {usedModelName && (
-                      <span
-                        className="inline-flex items-center gap-1 rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-medium text-[var(--ink-secondary)]"
-                        title={`Transcribed with ${item.modelId}`}
-                      >
-                        <Cpu className="h-3 w-3 text-[var(--ink-muted)]" />
-                        {usedModelName}
-                      </span>
-                    )}
-                    {savedFolderLabel && (
-                      <button
-                        type="button"
-                        onClick={handleMoveFolder}
-                        className="inline-flex items-center gap-1 rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--accent)]"
-                        title={`Saved at ${item.savedPath} — click to change folder`}
-                      >
-                        <Folder className="h-3 w-3 text-[var(--ink-muted)]" />
-                        {savedFolderLabel}
-                      </button>
-                    )}
+                    {item.wordCount > 0 && <span className="opacity-40">·</span>}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenMenu(openMenu === "details" ? null : "details");
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+                    >
+                      <Cpu className="h-3 w-3 text-[var(--ink-muted)]" />
+                      {usedModelName}
+                    </button>
                   </>
                 )}
-                {item.hasTimestamps && (
-                  <span className="rounded bg-[var(--success-soft)] px-1.5 py-0.5 font-medium text-[var(--success)]">
-                    Audio synced
+                {hasWordTimings && (
+                  <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--success)]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" />
+                    Synced
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Action buttons */}
+            {/* Quiet Ghost Action Toolbar */}
             <div
-              className="flex items-center gap-1.5"
+              className="flex items-center gap-0.5"
               onClick={(e) => e.stopPropagation()}
             >
+              {/* Search toggle */}
+              {item.hasTranscript && !isEditingText && (
+                <Tooltip label="Find in transcript (⌘F)">
+                  <button
+                    onClick={() => {
+                      const next = !searchOpen;
+                      setSearchOpen(next);
+                      if (next) {
+                        window.setTimeout(
+                          () => searchInputRef.current?.focus({ preventScroll: true }),
+                          60
+                        );
+                      } else {
+                        setSearchQuery("");
+                      }
+                    }}
+                    className={`rounded-lg p-2 transition-colors ${
+                      searchOpen || searchQuery
+                        ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                        : "text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                    }`}
+                    aria-label="Find in transcript"
+                  >
+                    <Search className="h-4 w-4" />
+                  </button>
+                </Tooltip>
+              )}
+
               {/* Edit / Save */}
               {item.hasTranscript && !isJobRunning && (
                 isEditingText ? (
-                  <>
+                  <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => {
                         setTextDraft(item.text ?? "");
@@ -503,55 +535,62 @@ export function TranscriptWorkspace({
                       <Save className="h-3.5 w-3.5" />
                       {saving ? "Saving…" : "Save"}
                     </button>
-                  </>
+                  </div>
                 ) : (
-                  <button
-                    onClick={() => setIsEditingText(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-                    title="Edit transcript text"
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Edit</span>
-                  </button>
+                  <Tooltip label="Edit transcript text">
+                    <button
+                      onClick={() => setIsEditingText(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Edit</span>
+                    </button>
+                  </Tooltip>
                 )
               )}
 
               {/* Copy */}
               {item.hasTranscript && !isEditingText && (
-                <button
-                  onClick={handleCopy}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-                  title="Copy full transcript"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-[var(--success)]" />
-                      <span className="hidden text-[var(--success)] sm:inline">Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Copy</span>
-                    </>
-                  )}
-                </button>
+                <Tooltip label="Copy full transcript">
+                  <button
+                    onClick={handleCopy}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                  >
+                    {copied ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[var(--success)]" />
+                        <span className="hidden text-[var(--success)] sm:inline">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Copy</span>
+                      </>
+                    )}
+                  </button>
+                </Tooltip>
               )}
 
               {/* Reader Typography Popover */}
               {item.hasTranscript && !isEditingText && (
                 <div className="relative">
-                  <button
-                    onClick={() =>
-                      setOpenMenu(openMenu === "type" ? null : "type")
-                    }
-                    className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-                    title="Reading preferences"
-                    aria-label="Reading preferences"
-                  >
-                    <Type className="h-4 w-4" />
-                  </button>
+                  <Tooltip label="Text font, size & timestamps">
+                    <button
+                      onClick={() =>
+                        setOpenMenu(openMenu === "type" ? null : "type")
+                      }
+                      className={`rounded-lg p-2 transition-colors ${
+                        openMenu === "type"
+                          ? "bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
+                          : "text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                      }`}
+                      aria-label="Reading preferences"
+                    >
+                      <Type className="h-4 w-4" />
+                    </button>
+                  </Tooltip>
                   {openMenu === "type" && (
-                    <div className="absolute right-0 z-30 mt-1.5 w-60 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 shadow-lg">
+                    <div className="absolute right-0 z-50 mt-1.5 w-60 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 shadow-xl">
                       <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
                         Typography
                       </p>
@@ -647,26 +686,31 @@ export function TranscriptWorkspace({
               {/* Re-transcribe popover */}
               {item.audioUrl && !isJobRunning && (
                 <div className="relative">
-                  <button
-                    onClick={() =>
-                      setOpenMenu(
-                        openMenu === "retranscribe" ? null : "retranscribe"
-                      )
-                    }
-                    className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-                    title="Re-transcribe audio"
-                    aria-label="Re-transcribe audio"
-                  >
-                    <RefreshCw className="h-4 w-4" />
-                  </button>
+                  <Tooltip label="Transcribe again with new settings">
+                    <button
+                      onClick={() =>
+                        setOpenMenu(
+                          openMenu === "retranscribe" ? null : "retranscribe"
+                        )
+                      }
+                      className={`rounded-lg p-2 transition-colors ${
+                        openMenu === "retranscribe"
+                          ? "bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
+                          : "text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                      }`}
+                      aria-label="Transcribe again"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                    </button>
+                  </Tooltip>
                   {openMenu === "retranscribe" && (
-                    <div className="absolute right-0 z-30 mt-1.5 w-72 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 shadow-lg">
+                    <div className="absolute right-0 z-50 mt-1.5 w-72 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 shadow-xl">
                       <p className="text-[13px] font-semibold text-[var(--ink-primary)]">
                         Transcribe Again
                       </p>
-                      <div className="mt-1.5 flex items-center justify-between gap-2 rounded-md bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[11.5px]">
-                        <span className="font-mono-tabular truncate text-[var(--ink-secondary)]">
-                          {activeModelId.split("/").pop()}
+                      <div className="mt-1.5 flex items-center justify-between gap-2 rounded-md bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[12px]">
+                        <span className="truncate font-medium text-[var(--ink-primary)]">
+                          {activeModelName}
                         </span>
                         <button
                           onClick={() => {
@@ -755,20 +799,120 @@ export function TranscriptWorkspace({
                 </div>
               )}
 
+              {/* Recording Details Popover */}
+              {item.hasTranscript && (
+                <div className="relative">
+                  <Tooltip label="Recording details & save folder">
+                    <button
+                      onClick={() =>
+                        setOpenMenu(openMenu === "details" ? null : "details")
+                      }
+                      className={`rounded-lg p-2 transition-colors ${
+                        openMenu === "details"
+                          ? "bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
+                          : "text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                      }`}
+                      aria-label="Recording details"
+                    >
+                      <Info className="h-4 w-4" />
+                    </button>
+                  </Tooltip>
+                  {openMenu === "details" && (
+                    <div className="absolute right-0 z-50 mt-1.5 w-76 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 shadow-xl">
+                      <p className="text-[13px] font-semibold text-[var(--ink-primary)]">
+                        Recording Details
+                      </p>
+                      <dl className="mt-3 space-y-2 text-[12px]">
+                        <div className="flex items-center justify-between gap-3">
+                          <dt className="text-[var(--ink-muted)]">Model</dt>
+                          <dd className="truncate font-medium text-[var(--ink-primary)]">
+                            {usedModelName ?? "—"}
+                          </dd>
+                        </div>
+                        <div className="flex items-center justify-between gap-3">
+                          <dt className="text-[var(--ink-muted)]">Writing style</dt>
+                          <dd className="font-medium text-[var(--ink-primary)]">
+                            {item.transcriptMode === "verbatim"
+                              ? "Word-for-word"
+                              : "Polished"}
+                          </dd>
+                        </div>
+                        {displayDuration != null && (
+                          <div className="flex items-center justify-between gap-3">
+                            <dt className="text-[var(--ink-muted)]">Duration</dt>
+                            <dd className="font-mono-tabular font-medium text-[var(--ink-primary)]">
+                              {formatTime(displayDuration)}
+                            </dd>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between gap-3">
+                          <dt className="text-[var(--ink-muted)]">Length</dt>
+                          <dd className="font-medium text-[var(--ink-primary)]">
+                            {item.wordCount.toLocaleString()} words · ~
+                            {estimateReadingMinutes(item.wordCount)} min read
+                          </dd>
+                        </div>
+                        <div className="flex items-center justify-between gap-3">
+                          <dt className="text-[var(--ink-muted)]">Audio sync</dt>
+                          <dd className="font-medium text-[var(--ink-primary)]">
+                            {hasWordTimings
+                              ? "Word-by-word"
+                              : hasSegments
+                              ? "By section"
+                              : "Not synced"}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      {item.savedPath && (
+                        <div className="mt-3 border-t border-[var(--border-hairline)] pt-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--ink-secondary)]">
+                              <Folder className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                              Saved location
+                            </span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                setOpenMenu(null);
+                                await handleMoveFolder();
+                              }}
+                              className="text-[11.5px] font-medium text-[var(--accent)] hover:underline"
+                            >
+                              Move…
+                            </button>
+                          </div>
+                          <p className="font-mono-tabular mt-1 break-words rounded-md bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[11px] text-[var(--ink-secondary)]">
+                            {item.savedPath}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Subtle divider before Export */}
+              {item.hasTranscript && (
+                <span className="mx-1.5 h-4 w-px bg-[var(--border-hairline)]" />
+              )}
+
               {/* Export dropdown */}
               {item.hasTranscript && (
                 <div className="relative">
-                  <button
-                    onClick={() =>
-                      setOpenMenu(openMenu === "export" ? null : "export")
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ink-primary)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--bg-surface)] transition-opacity hover:opacity-90"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Export</span>
-                  </button>
+                  <Tooltip label="Download transcript or subtitles" align="right">
+                    <button
+                      onClick={() =>
+                        setOpenMenu(openMenu === "export" ? null : "export")
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Export</span>
+                    </button>
+                  </Tooltip>
                   {openMenu === "export" && (
-                    <div className="absolute right-0 z-30 mt-1.5 w-60 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1.5 shadow-lg">
+                    <div className="absolute right-0 z-50 mt-1.5 w-60 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1.5 shadow-xl">
                       {EXPORT_OPTIONS.map((opt) => (
                         <a
                           key={opt.format}
@@ -792,54 +936,86 @@ export function TranscriptWorkspace({
             </div>
           </div>
 
-          {/* Row 2: In-transcript search bar */}
+          {/* Row 2: Smooth spring-eased Search bar (opens on 🔍 or ⌘F) */}
           {item.hasTranscript && !isEditingText && (
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1 max-w-md">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]" />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      jumpToMatch(e.shiftKey ? -1 : 1);
-                    }
-                  }}
-                  placeholder="Find in transcript… (⌘F)"
-                  className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 py-1.5 pr-20 pl-8 text-[12.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
-                />
-                {searchQuery && (
-                  <div className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5">
-                    <span className="font-mono-tabular mr-1 text-[11px] text-[var(--ink-muted)]">
-                      {matchCount > 0 ? `${activeMatchIdx + 1}/${matchCount}` : "0/0"}
-                    </span>
-                    <button
-                      onClick={() => jumpToMatch(-1)}
-                      disabled={matchCount === 0}
-                      className="rounded p-0.5 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-30"
-                      aria-label="Previous match"
-                    >
-                      <ChevronUp className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      onClick={() => jumpToMatch(1)}
-                      disabled={matchCount === 0}
-                      className="rounded p-0.5 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-30"
-                      aria-label="Next match"
-                    >
-                      <ChevronDown className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setSearchQuery("")}
-                      className="rounded p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-                      aria-label="Clear find"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
+            <div
+              className={`grid transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                searchOpen || searchQuery
+                  ? "grid-rows-[1fr] opacity-100"
+                  : "pointer-events-none grid-rows-[0fr] opacity-0"
+              }`}
+              aria-hidden={!(searchOpen || searchQuery)}
+            >
+              <div className="overflow-hidden">
+                <div
+                  className={`pt-2.5 pb-0.5 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    searchOpen || searchQuery
+                      ? "translate-y-0 scale-100"
+                      : "-translate-y-2 scale-[0.985]"
+                  }`}
+                >
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]" />
+                    <input
+                      ref={searchInputRef}
+                      type="text"
+                      tabIndex={searchOpen || searchQuery ? 0 : -1}
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          jumpToMatch(e.shiftKey ? -1 : 1);
+                        } else if (e.key === "Escape") {
+                          setSearchQuery("");
+                          setSearchOpen(false);
+                        }
+                      }}
+                      placeholder="Find in transcript…"
+                      className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 py-2 pr-28 pl-9 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-all duration-150 focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:ring-2 focus:ring-[var(--accent)]/15 focus:outline-none"
+                    />
+                    <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-0.5">
+                      {searchQuery ? (
+                        <>
+                          <span className="font-mono-tabular mr-1 text-[11px] text-[var(--ink-muted)]">
+                            {matchCount > 0
+                              ? `${activeMatchIdx + 1}/${matchCount}`
+                              : "0/0"}
+                          </span>
+                          <button
+                            onClick={() => jumpToMatch(-1)}
+                            disabled={matchCount === 0}
+                            className="rounded-md p-1 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-30"
+                            aria-label="Previous match"
+                          >
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            onClick={() => jumpToMatch(1)}
+                            disabled={matchCount === 0}
+                            className="rounded-md p-1 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-30"
+                            aria-label="Next match"
+                          >
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      ) : (
+                        <span className="font-mono-tabular mr-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--ink-muted)]">
+                          Esc
+                        </span>
+                      )}
+                      <button
+                        onClick={() => {
+                          setSearchQuery("");
+                          setSearchOpen(false);
+                        }}
+                        className="rounded-md p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                        aria-label="Close find"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
-                )}
+                </div>
               </div>
             </div>
           )}
@@ -1034,10 +1210,10 @@ export function TranscriptWorkspace({
                   <div
                     key={`${seg.start}-${segIdx}`}
                     ref={isActiveSeg ? activeSegmentRef : null}
-                    className={`group flex gap-4 rounded-xl border px-4 py-3.5 transition-all ${
+                    className={`group flex gap-4 rounded-xl border-l-2 px-4 py-3 transition-all ${
                       isActiveSeg
-                        ? "border-[var(--accent)]/40 bg-[var(--bg-surface)] shadow-xs"
-                        : "border-transparent hover:border-[var(--border-hairline)] hover:bg-[var(--bg-surface)]/70"
+                        ? "border-l-[var(--accent)] bg-[var(--bg-surface)] shadow-xs"
+                        : "border-l-transparent hover:bg-[var(--bg-surface)]/65"
                     }`}
                   >
                     {prefs.showTimestamps && (
@@ -1060,7 +1236,9 @@ export function TranscriptWorkspace({
                       {words.length > 0 && !searchQuery.trim()
                         ? words.map((w, wIdx) => {
                             const isActiveWord =
-                              currentTime >= w.start && currentTime <= w.end + 0.08;
+                              playbackStarted &&
+                              currentTime >= w.start &&
+                              currentTime <= w.end + 0.08;
                             return (
                               <span
                                 key={`${w.start}-${wIdx}`}

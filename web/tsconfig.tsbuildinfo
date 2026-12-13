@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/types.ts","./src/components/foldersettingsmodal.tsx","./src/components/modelpickermodal.tsx","./src/components/newsessionview.tsx","./src/components/sidebar.tsx","./src/components/transcriptworkspace.tsx","./src/components/waveformplayer.tsx","./src/utils/format.ts"],"version":"5.9.3"}

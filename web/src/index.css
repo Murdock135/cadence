@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --bg-app: #f6f5f0;
+    --bg-sidebar: #efede6;
+    --bg-surface: #ffffff;
+    --bg-subtle: #f3f1eb;
+    --border-hairline: #e4e1d8;
+    --border-strong: #d4d0c5;
+    --ink-primary: #171614;
+    --ink-secondary: #5c5a54;
+    --ink-muted: #8a877f;
+    --accent: #d94e2a;
+    --accent-hover: #c14120;
+    --accent-soft: rgba(217, 78, 42, 0.11);
+    --success: #2a7b58;
+    --success-soft: rgba(42, 123, 88, 0.11);
+  }
+
+  .dark {
+    --bg-app: #121211;
+    --bg-sidebar: #181816;
+    --bg-surface: #1c1c1a;
+    --bg-subtle: #242421;
+    --border-hairline: #2a2a26;
+    --border-strong: #3a3a35;
+    --ink-primary: #f3f2ed;
+    --ink-secondary: #a8a69e;
+    --ink-muted: #76746d;
+    --accent: #ee6340;
+    --accent-hover: #f47555;
+    --accent-soft: rgba(238, 99, 64, 0.16);
+    --success: #46a87d;
+    --success-soft: rgba(70, 168, 125, 0.16);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: var(--bg-app);
+    color: var(--ink-primary);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-display {
+  font-family: "Instrument Serif", Georgia, serif;
+}
+
+.font-editorial {
+  font-family: "Newsreader", Georgia, serif;
+}
+
+.font-mono-tabular {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Refined minimal scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-muted);
+}
+
+@keyframes pulse-bar {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.animate-wave-bar {
+  animation: pulse-bar 1.1s ease-in-out infinite;
+  transform-origin: center;
+}

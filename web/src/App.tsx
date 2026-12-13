@@ -479,7 +479,7 @@ export default function App() {
               status?.defaultOutputDir ?? status?.outputDir ?? "outputs"
             }
             isSubmitting={isSubmitting}
-            onOpenModelPicker={() => openSettings("model")}
+            onSaveDefaultModel={handleSelectModel}
             onSaveDefaultOutputDir={handleSaveDefaultOutputDir}
             onStartUploadAndTranscribe={handleUploadAndTranscribe}
           />
@@ -499,7 +499,6 @@ export default function App() {
               onChangePrefs={setPrefs}
               onSeek={seekTo}
               onSaveEdit={handleSaveEdit}
-              onOpenModelPicker={() => openSettings("model")}
               onCancelJob={handleCancelJob}
               onRetranscribe={handleRetranscribe}
               searchInputRef={searchInputRef}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AudioWaveform,
-  ChevronRight,
+  ChevronDown,
   Cpu,
   ExternalLink,
   FileAudio,
@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { pickFolder } from "../api";
+import { ModelMenu } from "./ModelMenu";
 import type { LanguageOption, ModelPreset } from "../types";
 import { formatBytes, formatTime } from "../utils/format";
 
@@ -34,7 +35,7 @@ interface NewSessionViewProps {
   modelPresets: ModelPreset[];
   defaultOutputDir: string;
   isSubmitting: boolean;
-  onOpenModelPicker: () => void;
+  onSaveDefaultModel: (modelId: string) => Promise<void>;
   onSaveDefaultOutputDir: (dir: string) => Promise<void>;
   onStartUploadAndTranscribe: (
     files: { blob: Blob; filename: string }[],
@@ -72,7 +73,7 @@ export function NewSessionView({
   modelPresets,
   defaultOutputDir,
   isSubmitting,
-  onOpenModelPicker,
+  onSaveDefaultModel,
   onSaveDefaultOutputDir,
   onStartUploadAndTranscribe,
 }: NewSessionViewProps) {
@@ -84,12 +85,17 @@ export function NewSessionView({
   const selectedFilesRef = useRef<SelectedAudioFile[]>([]);
   selectedFilesRef.current = selectedFiles;
 
-  // Transcription options
+  // Transcription options (scoped to this recording; defaults come from Settings)
+  const [sessionModelId, setSessionModelId] = useState(activeModelId);
   const [language, setLanguage] = useState("auto");
   const [transcriptMode, setTranscriptMode] = useState<"clean" | "verbatim">("clean");
   const [wordTimestamps, setWordTimestamps] = useState(true);
   const [outputDir, setOutputDir] = useState(defaultOutputDir);
   const [browsingFolder, setBrowsingFolder] = useState(false);
+
+  useEffect(() => {
+    setSessionModelId(activeModelId);
+  }, [activeModelId]);
 
   useEffect(() => {
     setOutputDir(defaultOutputDir);
@@ -110,12 +116,10 @@ export function NewSessionView({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const langList = languages.length > 0 ? languages : DEFAULT_LANGUAGES;
-  const activePreset = modelPresets.find((p) => p.id === activeModelId);
-  const activeModelDisplay =
-    activePreset?.name ?? activeModelId.split("/").pop() ?? activeModelId;
-  const supportsTranscriptMode = activePreset
-    ? activePreset.supportsTranscriptMode
-    : activeModelId.toLowerCase().includes("cohere");
+  const selectedPreset = modelPresets.find((p) => p.id === sessionModelId);
+  const supportsTranscriptMode = selectedPreset
+    ? selectedPreset.supportsTranscriptMode
+    : sessionModelId.toLowerCase().includes("cohere");
 
   useEffect(() => {
     return () => {
@@ -320,7 +324,7 @@ export function NewSessionView({
     await onStartUploadAndTranscribe(
       selectedFiles.map((f) => ({ blob: f.blob, filename: f.filename })),
       {
-        modelId: activeModelId,
+        modelId: sessionModelId,
         outputDir: outputDir.trim() || defaultOutputDir,
         language,
         transcriptMode,
@@ -553,64 +557,41 @@ export function NewSessionView({
 
           {/* Transcription Settings */}
           <div className="mt-6 space-y-4 border-t border-[var(--border-hairline)] pt-5">
-            {/* Prominent Model Selector Row */}
+            {/* Prominent Per-Task Model Selector Row */}
             <div>
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <label className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-secondary)]">
                   <Cpu className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
                   Model
                 </label>
-                <a
-                  href="https://huggingface.co/spaces/hf-audio/open_asr_leaderboard"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--accent)] hover:underline"
-                >
-                  Compare benchmarks
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenModelPicker}
-                className="group flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65 px-3.5 py-2.5 text-left transition-all hover:border-[var(--accent)] hover:bg-[var(--bg-subtle)]"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
-                      {activeModelDisplay}
-                    </span>
-                    {activePreset?.subtitle && (
-                      <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--ink-secondary)]">
-                        {activePreset.subtitle}
-                      </span>
-                    )}
-                    {activePreset ? (
-                      activePreset.cached ? (
-                        <span className="rounded bg-[var(--success-soft)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--success)]">
-                          Ready
-                        </span>
-                      ) : (
-                        <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10.5px] text-[var(--ink-muted)]">
-                          Downloads once ({activePreset.size})
-                        </span>
-                      )
-                    ) : (
-                      <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10.5px] text-[var(--ink-muted)]">
-                        Custom
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-[11.5px] text-[var(--ink-muted)]">
-                    {activePreset?.description ??
-                      "Determines transcription speed, accuracy, and device memory use."}
-                  </p>
+                <div className="flex items-center gap-3">
+                  {sessionModelId !== activeModelId && (
+                    <button
+                      type="button"
+                      onClick={() => onSaveDefaultModel(sessionModelId)}
+                      className="text-[11.5px] font-medium text-[var(--accent)] hover:underline"
+                    >
+                      Set as default
+                    </button>
+                  )}
+                  <a
+                    href="https://huggingface.co/spaces/hf-audio/open_asr_leaderboard"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--ink-muted)] transition-colors hover:text-[var(--accent)]"
+                  >
+                    Compare benchmarks
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
                 </div>
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors group-hover:border-[var(--accent)] group-hover:text-[var(--accent)]">
-                  Change
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </span>
-              </button>
+              </div>
+              <ModelMenu
+                variant="card"
+                value={sessionModelId}
+                defaultModelId={activeModelId}
+                presets={modelPresets}
+                onChange={setSessionModelId}
+              />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -620,17 +601,20 @@ export function NewSessionView({
                 <Globe className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
                 Language
               </label>
-              <select
-                value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-[13px] text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none"
-              >
-                {langList.map((lang) => (
-                  <option key={lang.code} value={lang.code}>
-                    {lang.label}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value)}
+                  className="w-full cursor-pointer appearance-none rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] py-2 pr-9 pl-3 text-[13px] text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+                >
+                  {langList.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {lang.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+              </div>
               <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
                 Auto-detect works best for single-language recordings.
               </p>
@@ -738,13 +722,13 @@ export function NewSessionView({
               role="switch"
               aria-checked={wordTimestamps}
               onClick={() => setWordTimestamps((v) => !v)}
-              className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${
+              className={`inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors ${
                 wordTimestamps ? "bg-[var(--accent)]" : "bg-[var(--border-strong)]"
               }`}
             >
               <span
-                className={`block h-4.5 w-4.5 translate-y-[3px] rounded-full bg-white shadow-xs transition-transform ${
-                  wordTimestamps ? "translate-x-[19px]" : "translate-x-[3px]"
+                className={`block h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                  wordTimestamps ? "translate-x-5" : "translate-x-0"
                 }`}
               />
             </button>

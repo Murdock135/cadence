@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { getExportUrl, pickFolder } from "../api";
+import { ModelMenu } from "./ModelMenu";
 import { Tooltip } from "./Tooltip";
 import type {
   ExportFormat,
@@ -50,7 +51,6 @@ interface TranscriptWorkspaceProps {
   onChangePrefs: (next: ReaderPrefs) => void;
   onSeek: (seconds: number) => void;
   onSaveEdit: (patch: { text?: string; title?: string; outputDir?: string }) => Promise<void>;
-  onOpenModelPicker: () => void;
   onCancelJob: (jobId: string) => Promise<void>;
   onRetranscribe: (options: {
     modelId: string;
@@ -104,7 +104,6 @@ export function TranscriptWorkspace({
   onChangePrefs,
   onSeek,
   onSaveEdit,
-  onOpenModelPicker,
   onCancelJob,
   onRetranscribe,
   searchInputRef,
@@ -125,7 +124,8 @@ export function TranscriptWorkspace({
     null | "export" | "type" | "retranscribe" | "details"
   >(null);
 
-  // Re-transcribe options
+  // Re-transcribe & per-task model options (does not change global default)
+  const [taskModelId, setTaskModelId] = useState(activeModelId);
   const [rtLang, setRtLang] = useState(item.language || "auto");
   const [rtMode, setRtMode] = useState<"clean" | "verbatim">(
     item.transcriptMode || "clean"
@@ -153,7 +153,8 @@ export function TranscriptWorkspace({
     setOpenMenu(null);
     setRtLang(item.language || "auto");
     setRtMode(item.transcriptMode || "clean");
-  }, [item.id, item.text, item.title, item.language, item.transcriptMode]);
+    setTaskModelId(activeModelId);
+  }, [item.id, item.text, item.title, item.language, item.transcriptMode, activeModelId]);
 
   useEffect(() => {
     displayedLenRef.current = 0;
@@ -396,7 +397,6 @@ export function TranscriptWorkspace({
 
   const usedModelName = formatModelName(item.modelId);
   const jobModelName = formatModelName(item.activeJob?.modelId);
-  const activeModelName = formatModelName(activeModelId) ?? activeModelId;
 
   const handleMoveFolder = async () => {
     const currentDir = item.savedPath
@@ -714,37 +714,39 @@ export function TranscriptWorkspace({
                       <p className="text-[13px] font-semibold text-[var(--ink-primary)]">
                         Transcribe Again
                       </p>
-                      <div className="mt-1.5 flex items-center justify-between gap-2 rounded-md bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[12px]">
-                        <span className="truncate font-medium text-[var(--ink-primary)]">
-                          {activeModelName}
-                        </span>
-                        <button
-                          onClick={() => {
-                            setOpenMenu(null);
-                            onOpenModelPicker();
-                          }}
-                          className="shrink-0 font-medium text-[var(--accent)] hover:underline"
-                        >
-                          Change
-                        </button>
-                      </div>
 
                       <div className="mt-3 space-y-3">
                         <div>
                           <label className="mb-1 block text-[11.5px] font-medium text-[var(--ink-secondary)]">
+                            Model for this recording
+                          </label>
+                          <ModelMenu
+                            variant="field"
+                            value={taskModelId}
+                            defaultModelId={activeModelId}
+                            presets={modelPresets}
+                            onChange={setTaskModelId}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-[11.5px] font-medium text-[var(--ink-secondary)]">
                             Language
                           </label>
-                          <select
-                            value={rtLang}
-                            onChange={(e) => setRtLang(e.target.value)}
-                            className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[12.5px] text-[var(--ink-primary)]"
-                          >
-                            {languages.map((l) => (
-                              <option key={l.code} value={l.code}>
-                                {l.label}
-                              </option>
-                            ))}
-                          </select>
+                          <div className="relative">
+                            <select
+                              value={rtLang}
+                              onChange={(e) => setRtLang(e.target.value)}
+                              className="w-full cursor-pointer appearance-none rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] py-1.5 pr-8 pl-2.5 text-[12.5px] text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none"
+                            >
+                              {languages.map((l) => (
+                                <option key={l.code} value={l.code}>
+                                  {l.label}
+                                </option>
+                              ))}
+                            </select>
+                            <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]" />
+                          </div>
                         </div>
 
                         <div>
@@ -789,7 +791,7 @@ export function TranscriptWorkspace({
                           onClick={async () => {
                             setOpenMenu(null);
                             await onRetranscribe({
-                              modelId: activeModelId,
+                              modelId: taskModelId,
                               language: rtLang,
                               transcriptMode: rtMode,
                               wordTimestamps: rtTimestamps,
@@ -1232,7 +1234,7 @@ export function TranscriptWorkspace({
                                   onClick={() => {
                                     setConfirmWordSync(false);
                                     onRetranscribe({
-                                      modelId: activeModelId,
+                                      modelId: taskModelId,
                                       language: item.language || "auto",
                                       transcriptMode: item.transcriptMode || "clean",
                                       wordTimestamps: true,
@@ -1258,15 +1260,13 @@ export function TranscriptWorkspace({
                                   Enable word sync
                                   <ArrowRight className="h-3.5 w-3.5" />
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={onOpenModelPicker}
-                                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-                                >
-                                  <Cpu className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
-                                  <span>{activeModelName}</span>
-                                  <span className="font-medium text-[var(--accent)]">Change</span>
-                                </button>
+                                <ModelMenu
+                                  variant="compact"
+                                  value={taskModelId}
+                                  defaultModelId={activeModelId}
+                                  presets={modelPresets}
+                                  onChange={setTaskModelId}
+                                />
                               </>
                             )}
                           </div>
@@ -1363,7 +1363,7 @@ export function TranscriptWorkspace({
                                 onClick={() => {
                                   setConfirmWordSync(false);
                                   onRetranscribe({
-                                    modelId: activeModelId,
+                                    modelId: taskModelId,
                                     language: item.language || "auto",
                                     transcriptMode: item.transcriptMode || "clean",
                                     wordTimestamps: true,
@@ -1389,15 +1389,13 @@ export function TranscriptWorkspace({
                                 Sync with audio
                                 <ArrowRight className="h-3.5 w-3.5" />
                               </button>
-                              <button
-                                type="button"
-                                onClick={onOpenModelPicker}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-                              >
-                                <Cpu className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
-                                <span>{activeModelName}</span>
-                                <span className="font-medium text-[var(--accent)]">Change</span>
-                              </button>
+                              <ModelMenu
+                                variant="compact"
+                                value={taskModelId}
+                                defaultModelId={activeModelId}
+                                presets={modelPresets}
+                                onChange={setTaskModelId}
+                              />
                             </>
                           )}
                         </div>

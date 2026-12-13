@@ -665,7 +665,6 @@ class StudioState:
             self._emit(job)
 
             with self._model_lock:
-                self.active_model_id = job.model_id
                 self._model_status = "loading"
                 self._model_error = None
                 try:

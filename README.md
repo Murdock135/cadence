@@ -5,6 +5,10 @@ Transcribe audio locally and privately on **macOS (Apple Silicon & Intel)**, **L
 - **Apple Silicon Macs:** Automatically installs and runs **`mlx-audio`** with Metal GPU acceleration (default: [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano), plus Cohere 2 8-bit, Whisper Large v3 Turbo, and Parakeet TDT).
 - **Windows, Linux & Intel Macs:** Automatically installs and runs **`faster-whisper`** (CTranslate2 on NVIDIA CUDA when available, or optimized int8 CPU — default: `large-v3-turbo`, plus `small`, `medium`, and `distil-large-v3`).
 
+![Cadence Transcript Workspace](docs/screenshot-workspace.png)
+
+![Cadence New Transcription Studio](docs/screenshot-new-session.png)
+
 ## Quick Setup & Launch
 
 The setup script detects your OS/hardware and installs **only** the engine needed for your machine:

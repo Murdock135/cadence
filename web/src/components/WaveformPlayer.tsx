@@ -47,6 +47,7 @@ export function WaveformPlayer({
     () => peaksCache.get(audioUrl) ?? null
   );
   const [hoverRatio, setHoverRatio] = useState<number | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(1);
 
@@ -177,10 +178,16 @@ export function WaveformPlayer({
     }
   }, [peaks, currentTime, duration, hoverRatio, darkMode]);
 
-  const handlePointerSeek = (clientX: number) => {
+  const getRatioFromClientX = (clientX: number): number | null => {
     const rect = containerRef.current?.getBoundingClientRect();
-    if (!rect || duration <= 0) return;
-    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    if (!rect || rect.width <= 0) return null;
+    return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+  };
+
+  const handlePointerSeek = (clientX: number) => {
+    const ratio = getRatioFromClientX(clientX);
+    if (ratio == null || duration <= 0) return;
+    setHoverRatio(ratio);
     onSeek(ratio * duration);
   };
 
@@ -247,17 +254,43 @@ export function WaveformPlayer({
           {formatTime(currentTime)}
         </span>
 
-        {/* Interactive Canvas Waveform */}
+        {/* Interactive Canvas Waveform (click or drag to scrub) */}
         <div
           ref={containerRef}
-          onClick={(e) => handlePointerSeek(e.clientX)}
-          onMouseMove={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-            setHoverRatio(ratio);
+          onPointerDown={(e) => {
+            if (e.button !== 0 || duration <= 0) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            setIsDragging(true);
+            handlePointerSeek(e.clientX);
           }}
-          onMouseLeave={() => setHoverRatio(null)}
-          className="relative flex h-11 flex-1 cursor-pointer items-center"
+          onPointerMove={(e) => {
+            const ratio = getRatioFromClientX(e.clientX);
+            if (ratio == null) return;
+            setHoverRatio(ratio);
+            if (isDragging && duration > 0) {
+              onSeek(ratio * duration);
+            }
+          }}
+          onPointerUp={(e) => {
+            if (!isDragging) return;
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            }
+            setIsDragging(false);
+          }}
+          onPointerCancel={(e) => {
+            if (!isDragging) return;
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            }
+            setIsDragging(false);
+          }}
+          onPointerLeave={() => {
+            if (!isDragging) setHoverRatio(null);
+          }}
+          className={`relative flex h-11 flex-1 touch-none select-none items-center ${
+            isDragging ? "cursor-grabbing" : "cursor-pointer"
+          }`}
           role="slider"
           aria-label="Audio playback progress"
           aria-valuemin={0}
